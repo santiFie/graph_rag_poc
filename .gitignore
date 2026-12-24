@@ -1,0 +1,23 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Entorno y cachés de Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Artefactos regenerables (los logs pueden contener prompts con log_content=True)
+cache/
+logs/
+
+# Notas personales
+docs/
+
+# Documentos de terceros: el repo es público y no tenemos derecho a redistribuirlos.
+# Las fuentes para descargarlos están en data/README.md
+data/*
+!data/README.md

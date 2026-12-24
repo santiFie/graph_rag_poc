@@ -1,0 +1,24 @@
+services:
+  neo4j:
+    # Versión fija (era `latest`): el mismo grafo debe poder reproducirse más adelante.
+    image: neo4j:2026.11.0
+    # Usa el bridge por defecto en vez de crear una red propia: es un solo servicio y
+    # evita el error "all predefined address pools have been fully subnetted".
+    network_mode: bridge
+    environment:
+      - NEO4J_AUTH=neo4j/secure_password
+      - NEO4J_PLUGINS=["apoc"]
+    ports:
+      - "7474:7474" # Web Interface
+      - "7687:7687" # Bolt protocol port
+    volumes:
+      # Sin volumen con nombre, `docker compose down` perdería el grafo indexado.
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p secure_password 'RETURN 1' || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+volumes:
+  neo4j_data:
