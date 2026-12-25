@@ -6,7 +6,6 @@
 llama-index-core
 llama-index-readers-file
 llama-index-graph-stores-neo4j
-llama-index-embeddings-huggingface-api
 llama-parse
 
 # LLM (OpenRouter vía HTTP) y configuración
@@ -20,6 +19,9 @@ pyvis
 
 # Notebooks, tablas y tests
 ipykernel
+nbclient
+nbformat
 nest-asyncio
 pandas
+tiktoken
 pytest

@@ -1,7 +1,7 @@
 # Roadmap — PoC de GraphRAG extendiendo `PropertyGraphIndex` (LlamaIndex)
 
 > **Referencia base:** *"From Local to Global: A Graph RAG Approach to Query-Focused Summarization"* (Microsoft Research, [arXiv:2404.16130](https://arxiv.org/pdf/2404.16130)).
-> **Enfoque elegido:** **Opción A** — extender `PropertyGraphIndex` de LlamaIndex sobre **Neo4j**, reutilizando el stack actual (`LlamaParse`, `Neo4jPropertyGraphStore`, `OpenRouterLLM`, `BAAI/bge-small-en-v1.5`) e implementando de forma explícita las piezas que faltan para acercarse al paper.
+> **Enfoque elegido:** **Opción A** — extender `PropertyGraphIndex` de LlamaIndex sobre **Neo4j**, reutilizando el stack actual (`LlamaParse`, `Neo4jPropertyGraphStore`, `OpenRouterLLM`, `baai/bge-m3`) e implementando de forma explícita las piezas que faltan para acercarse al paper.
 > **Principio rector:** Esta PoC tiene un objetivo **didáctico**. Cada fase combina *qué construir*, *qué conceptos entender* y *cómo verificar empíricamente* el efecto de cada decisión frente a un baseline.
 
 ---
@@ -37,7 +37,7 @@ graph_rag/
 ├── src/                       # Módulos reutilizables (LLM, telemetría, extractor, store, query engine)
 └── notebooks/
     ├── main.ipynb             # Prototipo histórico (no sobrescribir)
-    ├── 01_baselines.ipynb     # Vector RAG y PropertyGraphIndex estándar
+    ├── baselines/             # standard_rag.ipynb y local_graph_llamaindex.ipynb
     ├── 02_indexing.ipynb      # Extracción rica, gleanings y consolidación
     ├── 03_communities.ipynb   # Leiden jerárquico y resúmenes bottom-up
     └── 04_retrieval_eval.ipynb # Map-Reduce global, Local Search y comparación
@@ -80,7 +80,7 @@ graph_rag/
 - Qué hace realmente LlamaIndex por defecto en `PropertyGraphIndex` (`SimpleLLMPathExtractor` + `ImplicitPathExtractor`, `LLMSynonymRetriever` + `VectorContextRetriever`, `path_depth=1`).
 - Por qué la **caché por etapa** es indispensable cuando un pipeline llama al LLM múltiples veces (extracción, *gleanings*, consolidación, resúmenes de comunidades, Map-Reduce).
 - Trade-off del tamaño de chunk (*chunk size*): chunks pequeños (~512–600 tokens, como en el paper) mejoran el *recall* de extracción pero multiplican llamadas al LLM; chunks grandes reducen llamadas pero aumentan omisiones.
-- Por qué `main.ipynb` tenía detalles a corregir: (1) doble envoltorio `as_structured_llm` + `SchemaLLMPathExtractor`, (2) ausencia de `SentenceSplitter` explícito y riesgo de doble extracción al no pasar `kg_extractors=[]` en `PropertyGraphIndex(nodes=...)`.
+- Por qué `main.ipynb` tenía detalles a corregir: (1) doble envoltorio `as_structured_llm` + `SchemaLLMPathExtractor`, (2) ausencia de `SentenceSplitter` explícito y riesgo de doble extracción al no pasar `kg_extractors=[ImplicitPathExtractor()]` en `PropertyGraphIndex(nodes=...)`.
 
 **Tareas:**
 - [x] **Levantar y verificar Neo4j** con `docker compose up -d` (validar acceso a UI `http://localhost:7474`, conexión Bolt `bolt://localhost:7687` con `neo4j/secure_password`, y plugin APOC activo).
@@ -89,17 +89,17 @@ graph_rag/
   - [x] *Retry* con *exponential backoff* + jitter ante errores transitorios de red, timeouts, HTTP `429`/`5xx` y JSON cortado.
   - [x] Telemetría por intento y por etapa: costo en USD, tokens, latencia, reintentos y errores, con logging y persistencia en `logs/*.jsonl`.
   - [x] Verificar con llamadas reales: `.venv/bin/python scripts/check_llm.py`.
-- [ ] **Diseñar una utilidad de caché persistente por etapa** en `cache/` (JSON/Parquet indexado por hash del input + parámetros de prompt) para: nodos/chunks parseados, extracciones crudas por chunk, descripciones consolidadas, comunidades Leiden, resúmenes de comunidades y resultados de consultas.
-- [ ] **Preservar `notebooks/main.ipynb`** como referencia histórica sin sobrescribirlo.
-- [ ] **Construir `notebooks/01_baselines.ipynb`** con dos baselines reproducibles sobre el mismo set de preguntas (primero en subset "mini"):
-  - [ ] **Baseline 1 — RAG vectorial estándar (`VectorStoreIndex`)** con `SentenceSplitter` explícito y `similarity_top_k` documentado.
-  - [ ] **Baseline 2 — `PropertyGraphIndex` estándar** (recuperación local, corrigiendo los 3 puntos de `main.ipynb`: sin doble `as_structured_llm`, con `SentenceSplitter` explícito y `kg_extractors=[]` al pasar nodos ya extraídos).
-- [ ] Registrar respuestas, latencia y consumo aproximado de tokens de ambos baselines para compararlos en la Fase 6.
+- [x] **Diseñar una utilidad de caché persistente por etapa** (`src/cache.py`) en `cache/` (un JSON por elemento, indexado por hash del input + parámetros) para: nodos/chunks parseados, extracciones crudas por chunk, descripciones consolidadas, comunidades Leiden, resúmenes de comunidades y resultados de consultas.
+- [x] **Preservar `notebooks/main.ipynb`** como referencia histórica sin sobrescribirlo.
+- [x] **Construir `notebooks/baselines/`** con dos baselines reproducibles sobre el mismo set de preguntas (primero en subset "mini"):
+  - [x] **Baseline 1 — RAG vectorial estándar (`VectorStoreIndex`)** con `SentenceSplitter` explícito y `similarity_top_k` documentado. → `standard_rag.ipynb`
+  - [x] **Baseline 2 — `PropertyGraphIndex` estándar** (recuperación local, corrigiendo los 3 puntos de `main.ipynb`: sin doble `as_structured_llm`, con `SentenceSplitter` explícito y `kg_extractors=[ImplicitPathExtractor()]` al pasar nodos ya extraídos). → `local_graph_llamaindex.ipynb`
+- [x] Registrar respuestas, latencia y consumo aproximado de tokens de ambos baselines para compararlos en la Fase 6. → `results/*.json`, con `src/evaluation.py`.
 
 **Criterio de verificación / entregable:**
 - Neo4j operativo y verificado.
 - Caché funcionando (segunda ejecución de ingesta sin llamadas repetidas al LLM).
-- `01_baselines.ipynb` ejecutado con tabla inicial de resultados y costos.
+- `notebooks/baselines/` ejecutados con tabla inicial de resultados y costos.
 
 ---
 
@@ -139,7 +139,7 @@ graph_rag/
   - [ ] Agrupación de descripciones por entidad y por par `(source, target)` (conservando trazabilidad a todos los `chunk_id` de origen).
   - [ ] Resumen con LLM (*Element Summary*) únicamente cuando una entidad/relación acumule múltiples descripciones distintas (evita llamadas redundantes cuando solo hay una descripción).
   - [ ] Agregación del peso `strength` de aristas repetidas (ej. suma o media ponderada, documentando la decisión).
-- [ ] **Insertar el grafo consolidado en Neo4j** mediante `PropertyGraphIndex(nodes=..., property_graph_store=graph_store, kg_extractors=[])` garantizando embeddings en nodos/chunks y relaciones de procedencia (`MENTIONS`).
+- [ ] **Insertar el grafo consolidado en Neo4j** mediante `PropertyGraphIndex(nodes=..., property_graph_store=graph_store, kg_extractors=[ImplicitPathExtractor()])` garantizando embeddings en nodos/chunks y relaciones de procedencia (`MENTIONS`).
 - [ ] **Inspeccionar el grafo en Neo4j Browser** (documentar consultas Cypher didácticas en `notebooks/02_indexing.ipynb`):
   - [ ] Conteo de nodos, relaciones, densidad y componentes conexas.
   - [ ] Top entidades por grado (*hubs* y **nodos puente** que conectan distintos papers/ejes).

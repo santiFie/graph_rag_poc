@@ -57,7 +57,10 @@ class LLMCallRecord:
     attempt: int  # 1 = primer intento
     stage: str
     model: str  # modelo pedido
-    status: str  # "ok" | "retry" (falló y se reintentó) | "error" (falla definitiva)
+    # "ok" | "cached" (salió de la caché) | "retry" (falló y se reintentó) | "error" (definitiva)
+    status: str
+    # En "cached", la latencia y los tokens son los de la llamada original: si no, en la Fase 6
+    # una consulta cacheada parecería instantánea y gratuita.
     latency_s: float
     timestamp: str = ""
     model_used: Optional[str] = None  # modelo que respondió realmente
@@ -72,7 +75,8 @@ class LLMCallRecord:
     cached_tokens: int = 0
     # None = costo desconocido, que NO es lo mismo que gratis. Ej.: un timeout nuestro puede
     # haber sido facturado igual por el proveedor.
-    cost_usd: Optional[float] = None
+    cost_usd: Optional[float] = None  # lo pagado en esta corrida: 0 si salió de la caché
+    original_cost_usd: Optional[float] = None  # lo que costó cuando se generó
     time_to_first_token_s: Optional[float] = None  # solo en streaming
     prompt: Optional[str] = None  # solo con log_content=True
     response: Optional[str] = None
@@ -121,15 +125,18 @@ def summarize(df: pd.DataFrame, by: str = "stage") -> pd.DataFrame:
     """Agrega por `by` (stage, model, provider...) y suma una fila TOTAL.
 
     - Tokens y costo suman todos los intentos, porque un intento descartado también se paga.
+    - `costo_usd` es lo pagado ahora; `costo_sin_cache_usd`, lo que costaría sin caché. Para
+      comparar arquitecturas hay que usar el segundo.
     - La latencia usa solo intentos exitosos: mide al modelo, no a los errores ni a las esperas.
     - `costo_desconocido`: intentos sin costo informado. Si es > 0, `costo_usd` es una cota inferior.
     """
 
     def agg(g: pd.DataFrame) -> dict:
-        ok = g[g["status"] == "ok"]
+        ok = g[g["status"].isin(["ok", "cached"])]
         return {
             "llamadas": g["call_id"].nunique(),
-            "intentos": len(g),
+            "cacheadas": int((g["status"] == "cached").sum()),
+            "intentos": int((g["status"] != "cached").sum()),
             "reintentos": int((g["status"] == "retry").sum()),
             "fallidas": int((g["status"] == "error").sum()),
             "tokens_in": int(g["prompt_tokens"].sum()),
@@ -137,6 +144,7 @@ def summarize(df: pd.DataFrame, by: str = "stage") -> pd.DataFrame:
             "tokens_razonamiento": int(g["reasoning_tokens"].sum()),
             "tokens_cacheados": int(g["cached_tokens"].sum()),
             "costo_usd": float(pd.to_numeric(g["cost_usd"]).sum()),
+            "costo_sin_cache_usd": float(pd.to_numeric(g["original_cost_usd"]).sum()),
             "costo_desconocido": int(g["cost_usd"].isna().sum()),
             "latencia_p50_s": ok["latency_s"].median(),
             "latencia_p95_s": ok["latency_s"].quantile(0.95),

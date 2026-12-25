@@ -1,4 +1,4 @@
-"""LLM de LlamaIndex sobre OpenRouter, con reintentos y telemetría por etapa.
+"""LLM de LlamaIndex sobre OpenRouter, con reintentos, caché y telemetría por etapa.
 
 Reemplaza a `fallback_llm.py` (que queda solo porque `notebooks/main.ipynb` lo importa).
 Por qué un único proveedor: el fallback cambiaba de modelo según quién respondiera, y eso
@@ -17,10 +17,10 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
+from dataclasses import asdict
 from typing import Any, AsyncGenerator, Coroutine, Dict, Optional, Sequence
 
 import httpx
-from dotenv import load_dotenv
 from llama_index.core.base.llms.types import (
     ChatMessage, ChatResponse, ChatResponseAsyncGen, ChatResponseGen,
     CompletionResponse, CompletionResponseAsyncGen, CompletionResponseGen,
@@ -30,14 +30,17 @@ from llama_index.core.bridge.pydantic import Field, PrivateAttr
 from llama_index.core.llms.callbacks import llm_chat_callback, llm_completion_callback
 from llama_index.core.llms.llm import LLM
 
+from .cache import DiskCache
 from .telemetry import LLMCallRecord, Telemetry, current_stage
-
-load_dotenv()
 
 logger = logging.getLogger("graphrag.llm")
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
+# Un mismo modelo lo sirven muchos proveedores, con distinta precisión, precio y latencia. Se fija
+# uno para que las corridas sean comparables. Si se cambia, correr `scripts/check_llm.py`:
+# `google-vertex` descartaba a veces los últimos tokens e igual informaba finish_reason="stop".
+DEFAULT_PROVIDER = "crusoe"
 
 # Transitorios: reintentar puede ayudar. Los demás 4xx (400 pedido inválido, 401 key inválida,
 # 402 sin créditos, 404 modelo inexistente) fallarían igual, así que cortan de inmediato.
@@ -74,9 +77,27 @@ def _error_from_response(resp: httpx.Response) -> OpenRouterError:
         retry_after = None
     return OpenRouterError(
         f"HTTP {resp.status_code}: {resp.text[:300]}",
-        retryable=resp.status_code in RETRYABLE_STATUS,
+        # Hay un 402 transitorio: el saldo alcanza, pero está reservado por llamadas en curso.
+        retryable=resp.status_code in RETRYABLE_STATUS or "in_flight_budget_exhausted" in resp.text,
         status=resp.status_code, retry_after=retry_after,
     )
+
+
+def openrouter_client(timeout: float, transport: Optional[httpx.AsyncBaseTransport] = None) -> httpx.AsyncClient:
+    key = os.environ.get("OPENROUTER_API_KEY", "")
+    if not key:
+        raise RuntimeError("Falta OPENROUTER_API_KEY en el entorno o en .env")
+    return httpx.AsyncClient(timeout=timeout, transport=transport, headers={"Authorization": f"Bearer {key}"})
+
+
+def backoff(attempt: int, retry_after: Optional[float], base: float = 1.0, maximum: float = 60.0) -> float:
+    """Espera antes de reintentar: exponencial con jitter (1s, 2s, 4s... más un azar).
+
+    El azar evita que muchas corrutinas que recibieron 429 juntas reintenten todas a la vez.
+    Si el servidor indica `Retry-After`, se respeta como mínimo.
+    """
+    wait = max(base * 2 ** (attempt - 1), retry_after or 0.0) + random.uniform(0, base)
+    return min(wait, maximum)
 
 
 def _run_sync(coro: Coroutine) -> Any:
@@ -101,7 +122,14 @@ class OpenRouterLLM(LLM):
         description="ID del modelo en OpenRouter.",
     )
     temperature: float = Field(default=0.0)
-    max_tokens: Optional[int] = Field(default=None, description="Tope de tokens de salida.")
+    provider: Optional[str] = Field(
+        default_factory=lambda: os.environ.get("OPENROUTER_PROVIDER", DEFAULT_PROVIDER) or None,
+        description="Único proveedor permitido, sin fallback. None = que elija OpenRouter.",
+    )
+    # OpenRouter reserva crédito por la salida MÁXIMA de cada llamada en curso. Sin tope serían
+    # ~118.000 tokens por llamada, y unas decenas en paralelo agotan el saldo disponible (402).
+    max_tokens: Optional[int] = Field(
+        default=16384, description="Tope de tokens de salida, incluido el razonamiento.")
     context_window: int = Field(default=131072, description="Ventana de contexto del modelo.")
     timeout: float = Field(default=180.0, description="Segundos totales por intento.")
     max_retries: int = Field(default=5, description="Reintentos además del primer intento.")
@@ -113,6 +141,11 @@ class OpenRouterLLM(LLM):
     )
     log_content: bool = Field(default=False, description="Guardar prompt y respuesta en el log.")
     telemetry: Telemetry = Field(default_factory=Telemetry, exclude=True)
+    cache: Optional[DiskCache] = Field(
+        default_factory=DiskCache, exclude=True, description="None desactiva la caché.")
+    refresh: bool = Field(default=False, description="Ignorar lo cacheado y volver a generar.")
+    sample: int = Field(
+        default=0, description="Otro número = otra respuesta para el mismo pedido (medir variabilidad).")
 
     _transport: Optional[httpx.AsyncBaseTransport] = PrivateAttr(default=None)  # para tests
 
@@ -140,35 +173,21 @@ class OpenRouterLLM(LLM):
                 {"role": MessageRole(m.role).value, "content": m.content or ""} for m in messages
             ],
             "temperature": self.temperature,
-            **self.extra_body,
         }
+        if self.provider:
+            body["provider"] = {"only": [self.provider]}
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
+        body.update(self.extra_body)
         body.update(kwargs)
         return body
 
     def _client(self) -> httpx.AsyncClient:
-        key = os.environ.get("OPENROUTER_API_KEY", "")
-        if not key:
-            raise RuntimeError("Falta OPENROUTER_API_KEY en el entorno o en .env")
-        return httpx.AsyncClient(
-            timeout=self.timeout, transport=self._transport,
-            headers={"Authorization": f"Bearer {key}"},
-        )
-
-    def _backoff(self, attempt: int, retry_after: Optional[float]) -> float:
-        """Backoff exponencial con jitter: 1s, 2s, 4s... más un azar.
-
-        El azar evita que muchas corrutinas que recibieron 429 juntas reintenten todas a la
-        vez. Si el servidor indica `Retry-After`, se respeta como mínimo.
-        """
-        wait = self.backoff_base * 2 ** (attempt - 1)
-        wait = max(wait, retry_after or 0.0) + random.uniform(0, self.backoff_base)
-        return min(wait, self.backoff_max)
+        return openrouter_client(self.timeout, self._transport)
 
     def _record(self, *, call_id: str, attempt: int, status: str, started: float,
                 body: Dict[str, Any], data: Dict[str, Any], text: Optional[str] = None,
-                error: Optional[Exception] = None, ttft: Optional[float] = None) -> None:
+                error: Optional[Exception] = None, ttft: Optional[float] = None) -> LLMCallRecord:
         usage = data.get("usage") or {}
         choice = (data.get("choices") or [{}])[0]
         rec = LLMCallRecord(
@@ -183,6 +202,7 @@ class OpenRouterLLM(LLM):
             reasoning_tokens=(usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0,
             cached_tokens=(usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0,
             cost_usd=usage.get("cost"),
+            original_cost_usd=usage.get("cost"),
             time_to_first_token_s=ttft,
             prompt=json.dumps(body["messages"], ensure_ascii=False) if self.log_content else None,
             response=text if self.log_content else None,
@@ -203,6 +223,24 @@ class OpenRouterLLM(LLM):
                 "[%s] %s intento %d | %.2fs | %s",
                 rec.stage, status, attempt, rec.latency_s, rec.error,
             )
+        return rec
+
+    def _from_cache(self, body: Dict[str, Any], key: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Busca la respuesta cruda en la caché y registra el acierto en la telemetría."""
+        entry = self.cache.get(current_stage(), key)
+        if entry is None:
+            return None
+        rec = LLMCallRecord(**{
+            **entry["meta"], "call_id": uuid.uuid4().hex[:12], "attempt": 0, "status": "cached",
+            "stage": current_stage(), "timestamp": "", "cost_usd": 0.0,
+        })
+        data = entry["value"]
+        if self.log_content:
+            rec.prompt = json.dumps(body["messages"], ensure_ascii=False)
+            rec.response = data["choices"][0]["message"]["content"]
+        self.telemetry.record(rec)
+        logger.info("[%s] desde caché %s", rec.stage, rec.model_used or rec.model)
+        return data
 
     async def _handle_failure(self, exc: Exception, **ctx: Any) -> None:
         """Registra la falla y espera para reintentar, o la relanza si es definitiva."""
@@ -214,7 +252,8 @@ class OpenRouterLLM(LLM):
             if isinstance(exc, OpenRouterError):
                 raise exc
             raise OpenRouterError(f"{type(exc).__name__}: {exc}", retryable=True) from exc
-        await asyncio.sleep(self._backoff(ctx["attempt"], getattr(exc, "retry_after", None)))
+        await asyncio.sleep(
+            backoff(ctx["attempt"], getattr(exc, "retry_after", None), self.backoff_base, self.backoff_max))
 
     # ------------------------------------------------------------------ llamada normal
 
@@ -243,8 +282,15 @@ class OpenRouterLLM(LLM):
         return data
 
     async def _request(self, messages: Sequence[ChatMessage], **kwargs: Any) -> Dict[str, Any]:
-        """Llamada lógica: repite `_post` hasta tener éxito o agotar los reintentos."""
+        """Llamada lógica: usa la caché o repite `_post` hasta tener éxito o agotar los reintentos.
+
+        La clave es el pedido completo, así cualquier cambio de prompt, modelo o parámetro genera
+        otra entrada. Se guarda la respuesta cruda: corregir un parser no obliga a pagar de nuevo.
+        """
         body = self._build_body(messages, **kwargs)
+        key = {"request": body, "sample": self.sample}
+        if self.cache and not self.refresh and (hit := self._from_cache(body, key)):
+            return hit
         call_id = uuid.uuid4().hex[:12]
         attempt = 0
         while True:
@@ -255,8 +301,12 @@ class OpenRouterLLM(LLM):
             except (OpenRouterError, httpx.TransportError, TimeoutError) as e:
                 await self._handle_failure(e, **ctx)
                 continue
-            self._record(status="ok", data=data,
-                         text=data["choices"][0]["message"]["content"], **ctx)
+            rec = self._record(status="ok", data=data,
+                               text=data["choices"][0]["message"]["content"], **ctx)
+            # Una respuesta truncada no se guarda: quedaría incompleta para siempre.
+            if self.cache and rec.finish_reason != "length":
+                meta = {**asdict(rec), "prompt": None, "response": None}
+                self.cache.put(rec.stage, key, data, meta=meta)
             return data
 
     @llm_chat_callback()
@@ -284,7 +334,7 @@ class OpenRouterLLM(LLM):
     # ------------------------------------------------------------------ streaming (solo async)
 
     async def _stream(self, messages: Sequence[ChatMessage], **kwargs: Any) -> AsyncGenerator[ChatResponse, None]:
-        """Solo reintenta antes del primer token: después, el texto ya emitido se duplicaría."""
+        """No usa la caché. Solo reintenta antes del primer token: después, el texto ya emitido se duplicaría."""
         body = self._build_body(messages, stream=True, **kwargs)
         call_id = uuid.uuid4().hex[:12]
         attempt = 0

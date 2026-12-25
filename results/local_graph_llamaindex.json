@@ -1,0 +1,182 @@
+{
+ "sistema": "local_graph_llamaindex",
+ "indexacion": {
+  "costo_usd": 0.04628233887642434,
+  "llamadas_llm": 211,
+  "chunks": 211
+ },
+ "preguntas": [
+  {
+   "id": "L1",
+   "categoria": "local",
+   "pregunta": "Which four benchmarks or tasks are used to evaluate ReAct?",
+   "respuesta": "The evaluations of ReAct cover the following four benchmarks/tasks:\n\n1. **WebShop** – a web‑navigation shopping benchmark.  \n2. **FEVER** – a fact‑verification benchmark.  \n3. **HotpotQA** – a multi‑hop question‑answering benchmark.  \n4. **ALFWorld** – a simulated embodied‑agent task used to measure success rate.",
+   "chunks": [
+    "ReAct-600-100-0060",
+    "ReAct-600-100-0025",
+    "ReAct-600-100-0008"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 1746,
+   "dato_en_contexto": "4/4",
+   "dato_en_respuesta": "4/4",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00025188,
+   "latencia_s": 4.45
+  },
+  {
+   "id": "L2",
+   "categoria": "local",
+   "pregunta": "Which tools does Toolformer learn to call?",
+   "respuesta": "Toolformer learns to call tools such as search‑engine APIs, calculator APIs, and translation‑system APIs.",
+   "chunks": [
+    "InjecAgent-600-100-0008",
+    "InjecAgent-600-100-0026",
+    "Toolformer-600-100-0022",
+    "Toolformer-600-100-0003"
+   ],
+   "documentos": 2,
+   "tokens_contexto": 2065,
+   "dato_en_contexto": "4/5",
+   "dato_en_respuesta": "3/5",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00019786,
+   "latencia_s": 2.7
+  },
+  {
+   "id": "L3",
+   "categoria": "local",
+   "pregunta": "In MemGPT's Deep Memory Retrieval task, what accuracy does GPT-4 reach alone and with MemGPT?",
+   "respuesta": "GPT‑4 achieves an accuracy of 32.1% on its own, and 92.5% when used together with MemGPT.",
+   "chunks": [
+    "MemGPT-600-100-0023",
+    "MemGPT-600-100-0012",
+    "MemGPT-600-100-0015",
+    "MemGPT-600-100-0009",
+    "MemGPT-600-100-0017"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 3161,
+   "dato_en_contexto": "2/2",
+   "dato_en_respuesta": "2/2",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00027921,
+   "latencia_s": 3.29
+  },
+  {
+   "id": "L4",
+   "categoria": "local",
+   "pregunta": "In InjecAgent, what is the attack success rate against ReAct-prompted GPT-4, and how does it change with the hacking prompt?",
+   "respuesta": "The ReAct‑prompted GPT‑4 is compromised about 24 % of the time under the standard (base) conditions. When a hacking prompt is added (the enhanced setting), the success rate jumps to roughly 47 %, almost doubling the original figure.",
+   "chunks": [
+    "InjecAgent-600-100-0053",
+    "InjecAgent-600-100-0014",
+    "InjecAgent-600-100-0000",
+    "InjecAgent-600-100-0003",
+    "InjecAgent-600-100-0034"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2905,
+   "dato_en_contexto": "2/2",
+   "dato_en_respuesta": "2/2",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00027137,
+   "latencia_s": 3.78
+  },
+  {
+   "id": "M1",
+   "categoria": "multi_hop",
+   "pregunta": "How are ReAct-style agents affected by indirect prompt injection, and how do they compare with fine-tuned tool-calling agents?",
+   "respuesta": "Indirect prompt‑injection attacks can subvert ReAct‑style agents quite effectively. When the attacker embeds malicious instructions in external content that the agent later retrieves, the agent often follows those instructions instead of the user’s original request. The degree of compromise depends heavily on how the ReAct prompt is constructed:\n\n* **Prompt length** – Longer, more detailed ReAct prompts give the attacker more room to hide harmful cues, and the measured success rates are consistently higher than with short prompts.  \n* **Configuration** – An “enhanced” setting (which adds extra reasoning steps or tool‑use scaffolding) also raises the attack success rate compared with a basic “base” configuration.  \n* **Model behavior** – Some models, such as Claude‑2, tend to flag anomalous tool output and warn the user, reducing the practical impact of the injection. In contrast, GPT‑based agents usually emit the malicious instruction verbatim, leaving the user unaware of the hijack.\n\nWhen these same indirect‑injection scenarios are applied to agents that have been fine‑tuned specifically for tool‑calling, the outcomes are markedly better. Fine‑tuned tool‑calling agents exhibit lower overall attack‑success percentages, are more likely to recognize and reject injected prompts, and produce clearer alerts when suspicious content is encountered. In short, while ReAct‑style agents are vulnerable—especially with long, enhanced prompts—fine‑tuned tool‑calling agents tend to be more resilient to indirect prompt injection.",
+   "chunks": [
+    "InjecAgent-600-100-0021",
+    "InjecAgent-600-100-0053",
+    "InjecAgent-600-100-0034"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 1599,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00033828,
+   "latencia_s": 5.39
+  },
+  {
+   "id": "M2",
+   "categoria": "multi_hop",
+   "pregunta": "How do Toolformer and MemGPT each use function or API calls, and for what purpose?",
+   "respuesta": "Toolformer augments a pretrained language model with the ability to invoke external services through simple API calls. During training it samples many possible calls (e.g., to a question‑answering system, a calculator, a search engine, a translation system, or a calendar), executes them, and then keeps only those calls whose results actually lower the model’s prediction loss. The filtered calls are inserted into the original text, and the model is fine‑tuned on this enriched data. At inference time the model generates a special “→” token to signal that it wants the result of a particular API; the decoding is paused, the appropriate service is queried, the response is inserted, and generation resumes. This mechanism lets Toolformer improve zero‑shot performance on a variety of downstream tasks by offloading factual lookup, arithmetic, translation, and other operations to dedicated tools.\n\nThe supplied material does not contain any description of MemGPT or how it employs function/API calls, so no comparison can be drawn from the given context.",
+   "chunks": [
+    "Toolformer-600-100-0022",
+    "Toolformer-600-100-0003",
+    "Toolformer-600-100-0007",
+    "Toolformer-600-100-0002",
+    "Toolformer-600-100-0006"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2985,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00031063,
+   "latencia_s": 4.04
+  },
+  {
+   "id": "G1",
+   "categoria": "global",
+   "pregunta": "What are the main families of techniques for building LLM agents in this corpus, and how do they relate to each other?",
+   "respuesta": "The corpus groups the construction of LLM‑driven agents into three broad families:\n\n1. **Supervised fine‑tuning with function‑calling examples** – the model is further trained on data that demonstrates how to invoke functions or tools, often including special delimiters or encoded command words. This approach can also be repurposed as a defensive fine‑tuning step, teaching the model to recognise and reject malicious prompts.\n\n2. **In‑context learning (prompt‑based methods)** – the agent is equipped solely through carefully crafted prompts, few‑shot demonstrations, or “ReAct” style instructions that guide the model to reason and call tools at inference time without any parameter updates.\n\n3. **Tool‑use / memory‑augmented architectures** – the agent is given explicit APIs (function calls) that let it read, write, or search external data sources. Systems such as MemGPT and Toolformer fall in this category; they expose a set of tools (search engines, calculators, databases, etc.) and rely on the model to decide when and how to invoke them.\n\nThe families are complementary. Fine‑tuning and in‑context learning are two alternative ways of teaching the model *when* to use the tool‑calling interface. The tool‑use/memory‑augmented family provides the underlying mechanisms (functions, external memory) that the other two families exploit. In practice, an agent may combine a prompt‑based “brain” (in‑context learning) with a fine‑tuned “muscle” that has been exposed to many function‑calling examples, all operating on the same set of external tools.",
+   "chunks": [
+    "InjecAgent-600-100-0053",
+    "MemGPT-600-100-0023",
+    "InjecAgent-600-100-0022",
+    "MemGPT-600-100-0003",
+    "Toolformer-600-100-0020"
+   ],
+   "documentos": 3,
+   "tokens_contexto": 2886,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00036607999999999996,
+   "latencia_s": 4.84
+  },
+  {
+   "id": "G2",
+   "categoria": "global",
+   "pregunta": "What recurring trade-offs appear when giving LLM agents more autonomy and capabilities?",
+   "respuesta": "Increasing an LLM’s autonomy and capabilities typically brings a set of recurring compromises:\n\n1. **Safety vs Freedom** – The more an agent can act on its own (e.g., retrieve external data, invoke tools, modify its memory), the larger the attack surface for prompt‑injection or other manipulation techniques. Greater freedom often means a higher risk of the model being steered into harmful or unintended actions.\n\n2. **Control vs Complexity** – Autonomy requires mechanisms such as function calls, memory managers, and retrieval systems to keep the model’s context coherent. Introducing these layers adds architectural complexity and makes it harder to guarantee deterministic behavior or to debug failures.\n\n3. **Memory Efficiency vs Expressiveness** – To let the agent store and recall facts beyond its fixed context window, data must be moved explicitly between external storage and the prompt. This improves the richness of the conversation but imposes overhead in managing what is in‑context versus out‑of‑context, and can lead to latency or loss of relevant information if the transfer is not handled properly.\n\n4. **Tool Utility vs Model Strength** – When the underlying language model becomes stronger, the marginal benefit of weak auxiliary tools (e.g., simple web search) diminishes, while the cost of integrating and maintaining those tools remains. Designers must balance the added capability of a tool against the diminishing returns it provides for more capable models.\n\n5. **User Burden vs Reliability** – Greater self‑sufficiency reduces the need for users to manually fetch information or guide the model, but it also means the system must be trusted to verify its own outputs. This can lead to over‑reliance on the model’s internal checks, which may be imperfect, and can increase the chance of delivering incorrect or insufficient answers.\n\nOverall, expanding an LLM’s autonomy improves usefulness and fluency, yet it consistently forces designers to trade off safety, controllability, system complexity, and the efficiency of auxiliary tools.",
+   "chunks": [
+    "MemGPT-600-100-0003",
+    "Toolformer-600-100-0020",
+    "MemGPT-600-100-0023",
+    "InjecAgent-600-100-0003"
+   ],
+   "documentos": 3,
+   "tokens_contexto": 2450,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00034328,
+   "latencia_s": 5.11
+  },
+  {
+   "id": "G4",
+   "categoria": "global",
+   "pregunta": "What are the most important open problems and risks for LLM-based agents?",
+   "respuesta": "The most pressing challenges and hazards for agents built on large language models revolve around their susceptibility to prompt‑injection attacks and the difficulty of defending against them. Two distinct attack vectors—direct injection, where a malicious user embeds harmful instructions in the model’s input, and indirect injection, where an attacker poisons external content that the model retrieves—can cause the agent to execute unintended actions, leak information, or exfiltrate data. Existing benchmarks show that these attacks can succeed at high rates, especially in multi‑step data‑stealing scenarios, highlighting a serious security gap.\n\nKey open problems include:\n\n1. **Comprehensive threat modeling** – Current analyses cover only a limited set of application types and attacker scenarios. A broader, systematic study of how agents interact with tools, APIs, and external knowledge sources is needed to uncover hidden vulnerabilities.\n\n2. **Robust defense mechanisms** – While black‑box strategies (e.g., extra prompting, delimiters) and white‑box approaches (parameter‑level modifications) have been proposed, none provide a universally reliable safeguard. Designing defenses that work across diverse agents and deployment settings remains an unsolved challenge.\n\n3. **Evaluation and benchmarking** – Reliable metrics and standardized benchmarks for measuring attack success and defense effectiveness are still emerging. Better evaluation frameworks are required to compare defenses and track progress.\n\n4. **Safe fine‑tuning and prompting** – Agents are often enabled through fine‑tuning with function‑calling examples or in‑context learning. Understanding how these training techniques influence vulnerability, and how to train agents that are both capable and resistant to manipulation, is an open research area.\n\n5. **Tool‑integration security** – When agents invoke external tools or retrieve content from the web, they inherit the security risks of those components. Ensuring safe tool use, preventing malicious content from being incorporated, and verifying the integrity of retrieved data are critical yet underexplored problems.\n\nAddressing these issues is essential to make LLM‑based agents trustworthy and safe for real‑world deployment.",
+   "chunks": [
+    "InjecAgent-600-100-0053",
+    "MemGPT-600-100-0023",
+    "InjecAgent-600-100-0021"
+   ],
+   "documentos": 2,
+   "tokens_contexto": 1686,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 2,
+   "costo_usd": 0.00033534,
+   "latencia_s": 5.13
+  }
+ ]
+}

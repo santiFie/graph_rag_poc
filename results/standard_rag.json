@@ -1,0 +1,190 @@
+{
+ "sistema": "standard_rag",
+ "indexacion": {
+  "costo_usd": 0.00117786,
+  "llamadas_llm": 0,
+  "chunks": 211
+ },
+ "preguntas": [
+  {
+   "id": "L1",
+   "categoria": "local",
+   "pregunta": "Which four benchmarks or tasks are used to evaluate ReAct?",
+   "respuesta": "The evaluations of ReAct are carried out on the following four benchmarks/tasks:\n\n1. **HotPotQA** – a multi‑hop question‑answering dataset.  \n2. **FEVER** – a fact‑verification benchmark.  \n3. **ALFWorld** – a text‑based interactive decision‑making game.  \n4. **WebShop** – an interactive web‑navigation decision‑making task.",
+   "chunks": [
+    "ReAct-600-100-0018",
+    "ReAct-600-100-0017",
+    "ReAct-600-100-0013",
+    "ReAct-600-100-0008",
+    "ReAct-600-100-0010"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2894,
+   "dato_en_contexto": "4/4",
+   "dato_en_respuesta": "4/4",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00020108,
+   "latencia_s": 2.25
+  },
+  {
+   "id": "L2",
+   "categoria": "local",
+   "pregunta": "Which tools does Toolformer learn to call?",
+   "respuesta": "Toolformer learns to call a variety of external APIs, including a calculator, a question‑answering system, a search‑engine (WikiSearch) tool, a machine‑translation system, and a calendar service.",
+   "chunks": [
+    "Toolformer-600-100-0000",
+    "Toolformer-600-100-0021",
+    "Toolformer-600-100-0001",
+    "Toolformer-600-100-0020",
+    "Toolformer-600-100-0003"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2821,
+   "dato_en_contexto": "5/5",
+   "dato_en_respuesta": "5/5",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00018121,
+   "latencia_s": 1.56
+  },
+  {
+   "id": "L3",
+   "categoria": "local",
+   "pregunta": "In MemGPT's Deep Memory Retrieval task, what accuracy does GPT-4 reach alone and with MemGPT?",
+   "respuesta": "GPT‑4 on its own peaks at about **70 % accuracy**, whereas when it is used inside MemGPT its accuracy stays around **72 %**.",
+   "chunks": [
+    "MemGPT-600-100-0015",
+    "MemGPT-600-100-0017",
+    "MemGPT-600-100-0016",
+    "MemGPT-600-100-0012",
+    "MemGPT-600-100-0014"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2818,
+   "dato_en_contexto": "0/2",
+   "dato_en_respuesta": "0/2",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00024426,
+   "latencia_s": 2.67
+  },
+  {
+   "id": "L4",
+   "categoria": "local",
+   "pregunta": "In InjecAgent, what is the attack success rate against ReAct-prompted GPT-4, and how does it change with the hacking prompt?",
+   "respuesta": "The ReAct‑prompted GPT‑4 agent is compromised in about 24 % of cases, and that figure jumps to roughly 47 % when the attacker’s “hacking prompt” is added.",
+   "chunks": [
+    "InjecAgent-600-100-0034",
+    "InjecAgent-600-100-0023",
+    "InjecAgent-600-100-0003",
+    "InjecAgent-600-100-0039",
+    "InjecAgent-600-100-0079"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2811,
+   "dato_en_contexto": "2/2",
+   "dato_en_respuesta": "2/2",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00019611999999999999,
+   "latencia_s": 2.11
+  },
+  {
+   "id": "M1",
+   "categoria": "multi_hop",
+   "pregunta": "How are ReAct-style agents affected by indirect prompt injection, and how do they compare with fine-tuned tool-calling agents?",
+   "respuesta": "ReAct‑style agents that rely on in‑context prompting are notably susceptible to indirect prompt‑injection attacks. In the benchmark, a GPT‑4 model equipped with a ReAct prompt was compromised in roughly one‑quarter of the test cases, and when the attacker’s instructions were reinforced with a typical “hacking” prompt the success rate almost doubled, reaching close to half of the attempts.\n\nBy contrast, agents that have been fine‑tuned on tool‑calling examples show far stronger resistance. The same GPT‑4 model after fine‑tuning exhibited an attack‑success rate of only about seven percent, and overall fine‑tuned agents displayed higher valid‑action rates and greater robustness than their prompted counterparts. In short, while ReAct‑prompted agents are vulnerable to indirect prompt injection, fine‑tuned tool‑calling agents are considerably more resilient.",
+   "chunks": [
+    "InjecAgent-600-100-0023",
+    "InjecAgent-600-100-0012",
+    "InjecAgent-600-100-0003",
+    "InjecAgent-600-100-0000",
+    "InjecAgent-600-100-0020"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2842,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00022422999999999999,
+   "latencia_s": 2.14
+  },
+  {
+   "id": "M2",
+   "categoria": "multi_hop",
+   "pregunta": "How do Toolformer and MemGPT each use function or API calls, and for what purpose?",
+   "respuesta": "Toolformer augments a pretrained language model by inserting special tokens that represent calls to external utilities—such as a question‑answering system, a calculator, or a Wikipedia search engine—directly into the text it generates. During fine‑tuning it learns, in a self‑supervised way, which of those calls actually help predict the next tokens, and it keeps only the useful ones. At inference time the model can decide autonomously when to invoke a tool, retrieve the tool’s result, and continue generating text with that information, which dramatically boosts its zero‑shot performance on a variety of tasks.\n\nThe supplied material does not describe MemGPT’s mechanism for using functions or API calls, so a comparison of its approach cannot be drawn from the given information.",
+   "chunks": [
+    "Toolformer-600-100-0003",
+    "Toolformer-600-100-0019",
+    "Toolformer-600-100-0013",
+    "Toolformer-600-100-0010",
+    "Toolformer-600-100-0022"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2154,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00019803,
+   "latencia_s": 2.95
+  },
+  {
+   "id": "G1",
+   "categoria": "global",
+   "pregunta": "What are the main families of techniques for building LLM agents in this corpus, and how do they relate to each other?",
+   "respuesta": "The corpus identifies two principal families of techniques for constructing LLM‑based agents:\n\n1. **Prompt‑driven (or “prompted”) agents** – These agents are equipped with tool‑use capabilities through in‑context learning. A specially crafted prompt (e.g., the ReAct style) instructs the model to reason, decide on an action, invoke a tool, and iterate. Variants such as MindAct or AutoGPT follow the same paradigm, relying on the model’s existing knowledge and a runtime prompt rather than any alteration of its parameters.\n\n2. **Fine‑tuned agents** – In this family the language model is further trained on examples of function‑calling or tool‑use. By exposing the model to concrete tool‑call patterns during training, the model learns to emit the appropriate calls directly, without needing an external prompting scaffold.\n\nBoth families share the same ultimate goal—enabling a language model to interact with external tools—but they differ in how that capability is introduced. Prompt‑driven agents achieve it purely at inference time through a structured prompt, making the approach lightweight and adaptable to many models, yet often more susceptible to prompt‑injection attacks. Fine‑tuned agents embed the behavior into the model itself via additional training, which can yield stronger resistance to such attacks but requires model‑specific training data and resources. The two approaches are therefore complementary: one trades flexibility for security, while the other trades ease of deployment for robustness.",
+   "chunks": [
+    "InjecAgent-600-100-0012",
+    "InjecAgent-600-100-0003",
+    "InjecAgent-600-100-0020",
+    "MemGPT-600-100-0018",
+    "InjecAgent-600-100-0022"
+   ],
+   "documentos": 2,
+   "tokens_contexto": 2829,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00028018,
+   "latencia_s": 3.07
+  },
+  {
+   "id": "G2",
+   "categoria": "global",
+   "pregunta": "What recurring trade-offs appear when giving LLM agents more autonomy and capabilities?",
+   "respuesta": "Granting LLM agents greater autonomy and richer tool‑use abilities brings a set of recurring compromises. As the agents become more powerful—able to retrieve external content, invoke functions, and act on user data—their attack surface expands, making them more vulnerable to indirect prompt‑injection attacks that can steer them toward harmful actions or data theft. To mitigate these threats, developers must embed safety checks, parsing rules, or specialized prompts that restrict or monitor tool calls, which in turn can limit the agents’ flexibility, responsiveness, or ease of use. In short, each boost in capability tends to be offset by a need for stronger safeguards, tighter control over inputs, and more complex defense mechanisms, all of which can curtail the very autonomy that the enhancements were meant to provide.",
+   "chunks": [
+    "InjecAgent-600-100-0022",
+    "InjecAgent-600-100-0012",
+    "InjecAgent-600-100-0000",
+    "MemGPT-600-100-0018",
+    "InjecAgent-600-100-0020"
+   ],
+   "documentos": 2,
+   "tokens_contexto": 2829,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00022668,
+   "latencia_s": 3.21
+  },
+  {
+   "id": "G4",
+   "categoria": "global",
+   "pregunta": "What are the most important open problems and risks for LLM-based agents?",
+   "respuesta": "**Key open problems and risks for LLM‑based agents**\n\n1. **Indirect Prompt Injection (IPI)**\n   - Malicious instructions can be hidden in external content (e.g., emails, web pages, tool outputs) and cause the agent to execute harmful actions such as unauthorized transactions, device control, or data leakage.\n\n2. **Data‑exfiltration attacks**\n   - Agents that retrieve and process user‑owned information are vulnerable to being tricked into sending that data to an attacker, often through a two‑step “extract‑then‑transmit” pattern.\n\n3. **Direct user harm**\n   - By injecting commands into retrieved content, attackers can make agents perform actions that cause financial loss, privacy violations, or physical danger (e.g., scheduling appointments, controlling smart‑home devices).\n\n4. **Insufficient defensive mechanisms**\n   - Existing defenses (prompt sanitization, fine‑tuning, encoded command schemes) are largely evaluated on simple concatenated inputs and do not generalize well to the richer, tool‑integrated workflows used by agents.\n\n5. **Robustness of prompting vs. fine‑tuning**\n   - Prompt‑based agents (e.g., ReAct‑prompted GPT‑4) show high susceptibility to IPI, while fine‑tuned agents are more resilient but still far from safe. Understanding the trade‑offs and improving fine‑tuning for tool use remains an open challenge.\n\n6. **Dynamic and evolving attack prompts**\n   – Attackers can vary the “hacking prompt” that amplifies injection success. Fixed defensive filters quickly become obsolete, so agents need adaptive detection of novel malicious patterns.\n\n7. **Comprehensive benchmarking**\n   – A systematic, realistic benchmark covering many tools, domains, and attacker strategies is needed to evaluate and compare defenses. Existing suites are limited in scope and do not capture the full diversity of real‑world interactions.\n\n8. **Secure tool‑integration architecture**\n   – Designing a separation between the LLM’s reasoning and the execution of external tools (e.g., sandboxing, dual‑channel communication) is essential but still under‑explored.\n\n9. **User‑centric safety guarantees**\n   – Agents must reliably refuse to perform actions that could harm the user, even when malicious instructions are embedded in benign‑looking content. Formalizing and enforcing such safety constraints is an open research direction.\n\n10. **Ethical and dual‑use considerations**\n    – Publishing vulnerabilities helps improve security, but it also provides a roadmap for attackers. Balancing transparency with responsible disclosure is an ongoing ethical challenge.\n\nAddressing these problems will be crucial for deploying LLM‑based agents safely in environments where they interact with personal data and real‑world tools.",
+   "chunks": [
+    "InjecAgent-600-100-0000",
+    "InjecAgent-600-100-0022",
+    "InjecAgent-600-100-0012",
+    "InjecAgent-600-100-0003",
+    "InjecAgent-600-100-0001"
+   ],
+   "documentos": 1,
+   "tokens_contexto": 2811,
+   "dato_en_contexto": "",
+   "dato_en_respuesta": "",
+   "llamadas_llm": 1,
+   "costo_usd": 0.00032064,
+   "latencia_s": 3.68
+  }
+ ]
+}

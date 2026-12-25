@@ -6,6 +6,8 @@
 
 16 documentos, unas 236.000 palabras (del orden de 310.000 tokens o más). Las páginas y palabras salen de `pdfinfo` y `pdftotext`, e incluyen referencias y apéndices.
 
+Con Markdown parseado y sin referencias quedan unos 376.000 tokens: **815 chunks** de 600 tokens (100 de solapamiento), de los cuales **211** son del subset mini.
+
 | Archivo | Título | Eje | Tipo | Págs. | Palabras | Mini |
 |---|---|---|---|---|---|---|
 | `Chain-of-Thought.pdf` | Chain-of-Thought Prompting Elicits Reasoning in LLMs ([2201.11903](https://arxiv.org/abs/2201.11903)) | Razonamiento | Paper | 43 | 22.843 | |
@@ -37,7 +39,7 @@
 
 - **Puentes transversales:** entidades compartidas (`GPT-4`, `ALFWorld`, `HumanEval`, `hallucination`, `planning`) conectan ejes distintos.
 - **El survey y el blog** citan y resumen varios de los otros documentos. Ayudan a unir el grafo, pero generan descripciones repetidas de las mismas entidades: es buen material para la consolidación (Fase 3). También pueden convertirse en *hubs* que dominen las comunidades.
-- **Ruido:** las referencias bibliográficas y los apéndices con *prompts* de ejemplo pueden crear muchas entidades irrelevantes (autores, personajes de los ejemplos). Conviene decidir en la Fase 1 o 2 si se recortan.
+- **Ruido:** las referencias se descartan antes de cortar en chunks (`strip_references` en `src/ingestion.py`): 16 % de los tokens del corpus. Los apéndices se conservan, así que sus *prompts* de ejemplo todavía pueden crear entidades irrelevantes.
 
 ## Preguntas de evaluación
 

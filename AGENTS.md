@@ -49,15 +49,21 @@ Al ejecutar o asistir en cualquier tarea de `roadmap.md`, el agente **debe cumpl
 - `roadmap.md`: Plan maestro por fases (Fase 0 a Fase 6).
 - `AGENTS.md`: Este archivo.
 - `docker-compose.yml`: Servicio `neo4j:2026.11.0` con plugin `apoc`, credenciales `neo4j/secure_password`, UI en puerto `7474` y Bolt en `7687`.
-- `src/openrouter_llm.py`: `OpenRouterLLM`, **único LLM a usar en código nuevo**. Un solo modelo (`openai/gpt-oss-120b`, configurable con `OPENROUTER_MODEL`), reintentos con backoff y API key paga con créditos, por lo que no hay que recortar el diseño por TPM/RPM.
+- `src/openrouter_llm.py`: `OpenRouterLLM`, **único LLM a usar en código nuevo**. Un solo modelo (`openai/gpt-oss-120b`, configurable con `OPENROUTER_MODEL`) y un solo proveedor (`crusoe`, configurable con `OPENROUTER_PROVIDER`; no usar `google-vertex`: a veces corta el final de las respuestas), reintentos con backoff y API key paga con créditos, por lo que no hay que recortar el diseño por TPM/RPM.
 - `src/telemetry.py`: costo, tokens, latencia y errores por intento. Envolver **siempre** las llamadas en `with stage("nombre"):` para atribuir el gasto, y mirar `telemetry.summary()`.
+- `src/cache.py`: `DiskCache`, un JSON por elemento en `cache/<etapa>/<hash de las entradas>.json`. `OpenRouterLLM` ya la usa sola; para lo demás, `cache.get_or_compute(etapa, entradas, funcion)`. Incluir en `entradas` **todo** lo que afecte el resultado. En la telemetría, comparar arquitecturas con `costo_sin_cache_usd`, no con `costo_usd`.
+- `src/ingestion.py`: `load_chunks(mini=True)` devuelve los chunks del corpus, con parseo cacheado e IDs estables. Descarta desde las referencias hasta el apéndice (`strip_references`); el apéndice se conserva.
+- `src/embeddings.py`: `OpenRouterEmbedding`, con la misma caché y telemetría que el LLM.
+- `src/evaluation.py`: `run_questions(query_engine, ...)` mide igual todos los sistemas (respuesta, contexto, tokens, costo, latencia) y `save_results` los guarda en `results/<sistema>.json`.
+- `src/graph_db.py`: `prepare_graph(store, nombre)`. Llamarla **siempre** antes de construir un grafo: Neo4j guarda uno solo y así no se mezclan ni se borra otro sin querer.
+- `notebooks/baselines/`: `standard_rag.ipynb` y `local_graph_llamaindex.ipynb`, ejecutados sobre el subset mini.
 - `fallback_llm.py`: wrapper multi-provider anterior. Se conserva solo porque lo importa `main.ipynb`.
 - `data/`: Corpus inicial de 8 PDFs sobre agentes LLM (`Chain-of-Thought.pdf`, `Tree-of-Thoughts.pdf`, `ReAct.pdf`, `Reflexion.pdf`, `Self-Reflection in LLM Agents.pdf`, `Toolformer.pdf`, `Gorilla.pdf`, `HuggingGPT.pdf`). Se ampliará en la Fase 0.
 - `notebooks/main.ipynb`: Prototipo previo con `LlamaParse` + `SchemaLLMPathExtractor` + `Neo4jPropertyGraphStore`. **Conservar como referencia histórica; no sobrescribir.**
 
 ### Estructura objetivo recomendada
 - `src/`: Módulos Python reutilizables y bien documentados (`extractor.py`, `consolidator.py`, `graphrag_store.py`, `query_engine.py`, utilidades de caché).
-- `notebooks/`: Notebooks narrativos numerados (`01_baselines.ipynb`, `02_indexing.ipynb`, `03_communities.ipynb`, `04_retrieval_eval.ipynb`) con explicaciones Markdown didácticas intercaladas con código e inspección de salidas.
+- `notebooks/`: Notebooks narrativos numerados (`baselines/`, `02_indexing.ipynb`, `03_communities.ipynb`, `04_retrieval_eval.ipynb`) con explicaciones Markdown didácticas intercaladas con código e inspección de salidas.
 - `cache/`: Artefactos intermedios persistidos (JSON/Parquet) por etapa para evitar recomputar llamadas al LLM.
 
 ### Stack técnico
@@ -65,7 +71,7 @@ Al ejecutar o asistir en cualquier tarea de `roadmap.md`, el agente **debe cumpl
 - **Framework RAG:** LlamaIndex (`PropertyGraphIndex`, `IngestionPipeline`, `SentenceSplitter`, `Neo4jPropertyGraphStore`, `VectorStoreIndex`).
 - **Parsing:** `LlamaParse` (`result_type="markdown"`).
 - **Base de datos de grafos:** Neo4j (`bolt://localhost:7687`, `neo4j/secure_password`) + APOC.
-- **Embeddings:** `BAAI/bge-small-en-v1.5` (vía `HuggingFaceInferenceAPIEmbedding`).
+- **Embeddings:** `baai/bge-m3` vía OpenRouter (`OpenRouterEmbedding`, 1.024 dimensiones, hasta 8.192 tokens).
 - **LLM:** `OpenRouterLLM` (solo OpenRouter).
 - **Análisis de grafos / comunidades:** `networkx` + `graspologic` (o `igraph` + `leidenalg` como alternativa). Visualización opcional: `pyvis` o Neo4j Browser.
 
@@ -81,7 +87,7 @@ Al ejecutar o asistir en cualquier tarea de `roadmap.md`, el agente **debe cumpl
    - Para extractores y resúmenes estructurados custom, usar prompts claros + parsing defensivo + manejo de reintentos/errores.
 3. **Evitar trampas conocidas de `PropertyGraphIndex`:**
    - Definir siempre un `SentenceSplitter` explícito antes de extraer.
-   - Si los nodos ya pasaron por un extractor en `IngestionPipeline`, pasar `kg_extractors=[]` al instanciar `PropertyGraphIndex(nodes=..., property_graph_store=...)` para evitar que LlamaIndex ejecute `SimpleLLMPathExtractor` una segunda vez de forma implícita.
+   - Si los nodos ya pasaron por un extractor en `IngestionPipeline`, pasar `kg_extractors=[ImplicitPathExtractor()]` al instanciar `PropertyGraphIndex(nodes=..., property_graph_store=...)`. **No sirve `kg_extractors=[]`:** el código hace `kg_extractors or [por defecto]`, y la lista vacía vuelve a ejecutar `SimpleLLMPathExtractor` (verificado en llama-index-core 0.14.26).
 4. **No mezclar ni destruir baselines:**
    - Mantener `notebooks/main.ipynb` intacto.
    - No alterar archivos fuera de `graph_rag/` salvo necesidad explícita.

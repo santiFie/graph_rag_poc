@@ -8,7 +8,7 @@ import pytest
 from pydantic import BaseModel
 from llama_index.core.prompts import PromptTemplate
 
-from src.openrouter_llm import OpenRouterError, OpenRouterLLM
+from src.openrouter_llm import OpenRouterError, OpenRouterLLM, backoff
 from src.telemetry import Telemetry, load_records, stage
 
 
@@ -35,7 +35,8 @@ def make(monkeypatch, tmp_path):
                 raise r
             return await r(request) if callable(r) else r
 
-        llm = OpenRouterLLM(backoff_base=0.001, telemetry=Telemetry("t", tmp_path), **kw)
+        llm = OpenRouterLLM(backoff_base=0.001, telemetry=Telemetry("t", tmp_path / "logs"),
+                            **{"cache": None, **kw})
         llm._transport = httpx.MockTransport(handler)
         return llm, requests
 
@@ -59,6 +60,7 @@ def test_ok_registra_metricas_y_etapa(make):
 @pytest.mark.parametrize("falla", [
     httpx.Response(429, text="rate limit"),
     httpx.Response(503),
+    httpx.Response(402, json={"error": {"code": 402, "metadata": {"reason": "in_flight_budget_exhausted"}}}),
     httpx.Response(200, text="   \n  "),  # JSON cortado
     httpx.Response(200, json={"error": {"code": 502, "message": "upstream"}}),
     httpx.ConnectError("sin red"),
@@ -106,11 +108,10 @@ def test_respuesta_vacia_suma_su_costo(make):
 
 
 def test_backoff_crece_y_respeta_retry_after():
-    llm = OpenRouterLLM(telemetry=Telemetry(logs_dir=None))
-    assert 1 <= llm._backoff(1, None) <= 2
-    assert 8 <= llm._backoff(4, None) <= 9
-    assert 20 <= llm._backoff(1, 20) <= 21
-    assert llm._backoff(20, None) == 60
+    assert 1 <= backoff(1, None) <= 2
+    assert 8 <= backoff(4, None) <= 9
+    assert 20 <= backoff(1, 20) <= 21
+    assert backoff(20, None) == 60
 
 
 def test_etapas_concurrentes_no_se_mezclan(make):
@@ -167,3 +168,12 @@ def test_salida_estructurada_y_clave_fuera_de_la_serializacion(make):
     assert llm.structured_predict(Punto, PromptTemplate("dame un punto")).x == 3
     assert "clave-de-prueba" not in llm.to_json()
     assert "clave-de-prueba" not in llm.telemetry.path.read_text()
+
+
+def test_proveedor_fijo_y_tope_de_salida(make):
+    llm, reqs = make(ok())
+    llm.complete("x")
+    assert reqs[0]["provider"] == {"only": ["crusoe"]} and reqs[0]["max_tokens"] == 16384
+    llm, reqs = make(ok(), provider=None)
+    llm.complete("x")
+    assert "provider" not in reqs[0]
