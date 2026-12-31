@@ -112,12 +112,12 @@ graph_rag/
 - Qué son los **Claims / Covariates** (afirmaciones fácticas con sujeto, objeto, tipo, estado y evidencia) en el paper.
 
 **Tareas:**
-- [ ] **Implementar `GraphRAGExtractor` como `TransformComponent` custom** (en `src/extractor.py`) compatible con `IngestionPipeline` y `PropertyGraphIndex`:
-  - [ ] Diseñar prompt de extracción inspirado en el paper que devuelva **entidades** `(entity_name, entity_type, entity_description)` y **relaciones** `(source, target, relationship_description, strength)`.
-  - [ ] Usar un **formato de salida robusto compatible con `OpenRouterLLM`** (`is_function_calling_model=False`), p. ej. texto estructurado con delimitadores claros o JSON validado con parser defensivo y reintento ante malformaciones (evitando depender de *function calling* nativo).
-  - [ ] Guardar los metadatos extraídos (`entity_description`, `relationship_description`, `strength`, `source_chunk_id`) en los objetos `EntityNode` / `Relation` de LlamaIndex (`KG_NODES_KEY` / `KG_RELATIONS_KEY`).
-- [ ] **Implementar `max_gleanings` configurable** (0, 1, 2): segunda/tercera pasada sobre el mismo chunk preguntando si quedaron entidades o relaciones omitidas, deduplicando contra lo ya extraído.
-- [ ] **Experimento didáctico en `notebooks/02_indexing.ipynb`:** comparar extracción en 2–3 chunks con `max_gleanings=0` vs. `1` (y `chunk_size` ~600 vs. ~1200) midiendo cantidad de entidades/relaciones nuevas, calidad de descripciones y costo en tokens.
+- [x] **Implementar `GraphRAGExtractor` como `TransformComponent` custom** (en `src/extractor.py`) compatible con `IngestionPipeline` y `PropertyGraphIndex`:
+  - [x] Diseñar prompt de extracción inspirado en el paper que devuelva **entidades** `(entity_name, entity_type, entity_description)` y **relaciones** `(source, target, relationship_description, strength)`.
+  - [x] Usar **`structured_outputs` (`response_format` JSON Schema + validación Pydantic)** para la extracción de entidades y relaciones (compatible con `OpenRouterLLM` aunque `is_function_calling_model=False`; el modelo actual `openai/gpt-oss-120b` puede reemplazarse por otro con mejor soporte si hace falta). Incluir manejo de truncamiento y reintento ante errores de validación.
+  - [x] Guardar los metadatos extraídos (`entity_description`, `relationship_description`, `strength`, `source_chunk_id`) en los objetos `EntityNode` / `Relation` de LlamaIndex (`KG_NODES_KEY` / `KG_RELATIONS_KEY`).
+- [x] **Implementar `max_gleanings` configurable** (0, 1, 2): segunda/tercera pasada sobre el mismo chunk preguntando si quedaron entidades o relaciones omitidas, deduplicando contra lo ya extraído.
+- [x] **Experimento didáctico en `notebooks/02_indexing.ipynb`:** comparar extracción en 2–3 chunks con `max_gleanings=0` vs. `1` (y `chunk_size` ~600 vs. ~1200) midiendo cantidad de entidades/relaciones nuevas, calidad de descripciones y costo en tokens. → Se eligió `chunk_size=600` y `max_gleanings=1`. Los tamaños se compararon sobre *Toolformer* entero.
 - [ ] *(Opcional)* **Extracción de Claims / Covariates** como nodos o propiedades asociadas a entidades (ej. resultados cuantitativos en benchmarks: *"Reflexion alcanzó X% en AlfWorld"*).
 
 **Criterio de verificación / entregable:**
@@ -135,6 +135,8 @@ graph_rag/
 
 **Tareas:**
 - [ ] **Implementar normalización y consolidación de entidades y relaciones** (en `src/consolidator.py`):
+  - [ ] Filtrar el ruido detectado en la Fase 2: personas y objetos de las trayectorias de ejemplo del apéndice de ReAct, casi todos con tipo `OTHER` y pocas conexiones.
+  - [ ] Elegir un único tipo por entidad cuando las menciones no coinciden (ej. `ReAct`: `AGENT_FRAMEWORK` 40, `TECHNIQUE` 31).
   - [ ] Normalización determinística inicial (case folding, espacios, puntuación; documentar limitaciones y mejoras posibles como resolución semántica por embeddings).
   - [ ] Agrupación de descripciones por entidad y por par `(source, target)` (conservando trazabilidad a todos los `chunk_id` de origen).
   - [ ] Resumen con LLM (*Element Summary*) únicamente cuando una entidad/relación acumule múltiples descripciones distintas (evita llamadas redundantes cuando solo hay una descripción).

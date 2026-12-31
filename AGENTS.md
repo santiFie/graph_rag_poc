@@ -40,6 +40,7 @@ Al ejecutar o asistir en cualquier tarea de `roadmap.md`, el agente **debe cumpl
    - En Global Search: los puntos intermedios de la fase Map con su score `0–100`, qué se descartó y qué llegó a la fase Reduce.
 4. **Contrastar con el paper y con LlamaIndex por defecto:** En cada componente, indicar brevemente a qué etapa del paper `2404.16130` corresponde y qué habría hecho `PropertyGraphIndex` si no lo hubiéramos extendido.
 5. **Preferir claridad sobre sobre-ingeniería:** Código legible, modular y fácil de inspeccionar en notebooks, evitando abstracciones innecesarias que dificulten seguir el flujo de datos.
+6. **Persistir siempre las explicaciones de fase en `docs/`:** cada vez que se redacte la explicación didáctica y técnica de una fase (o subtema extenso), guardarla automáticamente en `docs/fase<N>.md` (carpeta ya listada en `.gitignore`).
 
 ---
 
@@ -56,10 +57,13 @@ Al ejecutar o asistir en cualquier tarea de `roadmap.md`, el agente **debe cumpl
 - `src/embeddings.py`: `OpenRouterEmbedding`, con la misma caché y telemetría que el LLM.
 - `src/evaluation.py`: `run_questions(query_engine, ...)` mide igual todos los sistemas (respuesta, contexto, tokens, costo, latencia) y `save_results` los guarda en `results/<sistema>.json`.
 - `src/graph_db.py`: `prepare_graph(store, nombre)`. Llamarla **siempre** antes de construir un grafo: Neo4j guarda uno solo y así no se mezclan ni se borra otro sin querer.
+- `src/extractor.py`: `GraphRAGExtractor`, chunk → entidades y relaciones con descripción y `strength`, con `structured_outputs` y gleanings. No llamarlo dentro de otro `stage`: usa sus propias etapas (`extraccion` y `extraccion_gleaning`), y de ellas depende la caché. Deja el resultado en `node.metadata`; **no insertar esos nodos en Neo4j sin consolidar antes** (Fase 3), porque cada descripción pisaría a la anterior. Cambiar el prompt obliga a pagar de nuevo la extracción.
+- `notebooks/02_indexing.ipynb`: experimentos de gleanings y tamaño de chunk, y extracción del subset mini.
 - `notebooks/baselines/`: `standard_rag.ipynb` y `local_graph_llamaindex.ipynb`, ejecutados sobre el subset mini.
 - `fallback_llm.py`: wrapper multi-provider anterior. Se conserva solo porque lo importa `main.ipynb`.
 - `data/`: Corpus inicial de 8 PDFs sobre agentes LLM (`Chain-of-Thought.pdf`, `Tree-of-Thoughts.pdf`, `ReAct.pdf`, `Reflexion.pdf`, `Self-Reflection in LLM Agents.pdf`, `Toolformer.pdf`, `Gorilla.pdf`, `HuggingGPT.pdf`). Se ampliará en la Fase 0.
 - `notebooks/main.ipynb`: Prototipo previo con `LlamaParse` + `SchemaLLMPathExtractor` + `Neo4jPropertyGraphStore`. **Conservar como referencia histórica; no sobrescribir.**
+- `docs/`: Apuntes didácticos por fase (`fase1.md`, `fase2.md`, ...), excluidos de Git en `.gitignore`.
 
 ### Estructura objetivo recomendada
 - `src/`: Módulos Python reutilizables y bien documentados (`extractor.py`, `consolidator.py`, `graphrag_store.py`, `query_engine.py`, utilidades de caché).
@@ -82,9 +86,9 @@ Al ejecutar o asistir en cualquier tarea de `roadmap.md`, el agente **debe cumpl
 1. **Caché por etapa, reproducibilidad y pruebas rápidas:**
    - Se dispone de **API key paga con créditos en OpenRouter**, por lo que no es necesario restringir el diseño ni recortar *gleanings*, resúmenes o lotes por límites de API gratuita.
    - Aun así, conviene cachear en disco cada etapa intermedia (`cache/`) por **reproducibilidad, velocidad de iteración y depuración** (evitar re-ejecutar pasos ya validados), y usar el subset "mini" (3–4 documentos) para probar cambios rápidamente antes de correr el corpus completo.
-2. **Compatibilidad con `OpenRouterLLM`:**
-   - `OpenRouterLLM.metadata.is_function_calling_model` es `False`. No asumir *tool calling* nativo ni envolverlo en doble capa estructurada (`llm.as_structured_llm(...)` pasado a un extractor que internamente vuelve a llamar `astructured_predict`, un bug detectado en `main.ipynb`).
-   - Para extractores y resúmenes estructurados custom, usar prompts claros + parsing defensivo + manejo de reintentos/errores.
+2. **Compatibilidad con `OpenRouterLLM` y `structured_outputs`:**
+   - `OpenRouterLLM.metadata.is_function_calling_model` es `False`, por lo que no se usa *tool calling* nativo de LlamaIndex ni doble envoltorio (`llm.as_structured_llm(...)` pasado a un extractor que internamente vuelve a llamar `astructured_predict`, un bug detectado en `main.ipynb`).
+   - **Decisión de Fase 2:** para la extracción de entidades y relaciones se usará **`structured_outputs`** (JSON Schema + Pydantic, p. ej. vía `response_format: {"type": "json_schema", "strict": true}` en OpenRouter). El modelo actual (`openai/gpt-oss-120b`) **no es una limitación**: si el modelo/proveedor no soporta bien `structured_outputs`, se puede reemplazar por otro mejor.
 3. **Evitar trampas conocidas de `PropertyGraphIndex`:**
    - Definir siempre un `SentenceSplitter` explícito antes de extraer.
    - Si los nodos ya pasaron por un extractor en `IngestionPipeline`, pasar `kg_extractors=[ImplicitPathExtractor()]` al instanciar `PropertyGraphIndex(nodes=..., property_graph_store=...)`. **No sirve `kg_extractors=[]`:** el código hace `kg_extractors or [por defecto]`, y la lista vacía vuelve a ejecutar `SimpleLLMPathExtractor` (verificado en llama-index-core 0.14.26).
